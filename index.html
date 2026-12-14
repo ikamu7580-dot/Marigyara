@@ -33,9 +33,13 @@ h3{margin:25px 0 10px;padding-left:10px;border-left:4px solid #4a90e2}
 .hidden{display:none}
 footer{text-align:center;color:#737d88;padding:30px 15px}
 .note{font-size:13px;color:#6c7680}
-.tabs{max-width:1100px;margin:14px auto 0;display:flex;gap:8px;justify-content:center}
+.tabs{max-width:1100px;margin:14px auto 0;display:flex;flex-wrap:wrap;gap:8px;justify-content:center}
 .tab-btn{font:inherit;font-weight:700;padding:9px 18px;border:1px solid #cbd3dc;border-radius:999px;background:#fff;color:#5b6572;cursor:pointer}
 .tab-btn.active{background:#4a90e2;color:#fff;border-color:#4a90e2}
+.character-link{cursor:pointer}
+.character-link:hover{text-decoration:underline}
+.character-link:focus-visible{outline:2px solid #4a90e2;outline-offset:2px}
+#back-to-top{position:fixed;right:20px;bottom:20px;z-index:90;width:48px;height:48px;border:0;border-radius:50%;background:#4a90e2;color:#fff;font-size:24px;font-weight:700;box-shadow:0 3px 12px rgba(30,40,50,.2);cursor:pointer}
 .interaction-card{background:#fff;border:1px solid #dde3ea;border-radius:16px;margin:0 0 20px;overflow:hidden;box-shadow:0 3px 12px rgba(30,40,50,.06)}
 .interaction-head{padding:16px 20px;background:#f8fafc;border-bottom:1px solid #e4e9ee;display:flex;flex-wrap:wrap;gap:6px;align-items:center}
 .interaction-title{font-weight:700;font-size:15px;color:#4a5561;margin-right:6px}
@@ -142,6 +146,8 @@ footer{text-align:center;color:#737d88;padding:30px 15px}
 </div>
 </div>
 
+<button id="back-to-top" class="hidden" type="button" aria-label="ページの上へ戻る" title="ページの上へ戻る">↑</button>
+
 <footer>
 <p>マリ擬ャラ ― ステージ擬人化キャラクター図鑑</p>
 <p class="note">現在収録：49名 ＋ 種族10種 ＋ 部活7種 ＋ グループ設定</p>
@@ -157,7 +163,7 @@ const INTERACTIONS = [{"title": "#01 カクザの投稿「もくこちゃんは�
 
 // ここに専門用語を追加していく（サンプル入り。本文中でこの単語が使われるとタップ可能になる）
 const GLOSSARY = [
-  {term:"六幹部", definition:"クッパ配下として各Worldを管理する幹部6名の総称。ソラト・ヨウガ・ミナト・ジュウク・ホウロ・ギンガが該当する。"},
+  {term:"六幹部", definition:"クッパ配下として各World（World1〜6）を管理する幹部6名の総称。ソラト・ヨウガ・ミナト・ジュウク・ホウロ・ギンガが該当し、スーツ着用が共通。"},
   {term:"総統", definition:"マリ擬ャラ全体をまとめるリーダーの役職名。現在はソラが務めている。"},
   {term:"ゴースト一族", definition:"光に弱く暗いところを好む種族。最近は光を克服するものも現れている。該当：ゴストア（光克服済）、ミスリー、メイ、バトル。"},
   {term:"カタミセキの一族", definition:"食物のミネラルを抽出して体外に結晶（カタミセキ）を発生させる種族。カタミセキは高値で取引されるため狙われやすく、寿命も人間より短い。該当：ゴロ。"},
@@ -175,7 +181,6 @@ const GLOSSARY = [
   {term:"スポーツ部", definition:"様々なスポーツを楽しむ部活。テーマカラーはオレンジ。部長：ハルカ。"},
   {term:"アート部", definition:"絵を描いたり鑑賞する部活。テーマカラーは赤。部長：コロネット。"},
   {term:"パズル部", definition:"あらゆるパズルを解き明かす部活。月1でクロスワード懸賞に応募。テーマカラーは黄。部長：イセキ。"},
-  {term:"六幹部", definition:"各Worldをまとめる幹部6名の総称。ソラト・ヨウガ・ミナト・ジュウク・ホウロ・ギンガ。スーツ着用が共通。"},
   {term:"雲従兄妹", definition:"もくこ・クラガ・ウンカイの総称。全員雲の一族で従兄妹。"},
   {term:"レッドブルー姉妹", definition:"レブルとレブロの双子姉妹。レブロが姉、レブルが妹。"},
   {term:"建築組", definition:"ほりこ・カクザ・オモテウラ・ナツシの総称。建築業に携わるグループ。"},
@@ -508,15 +513,18 @@ ${qaHtml}
 
 // 用語集：本文中の用語をタップ可能なspanに変換
 const sortedTerms = [...GLOSSARY].sort((a,b) => b.term.length - a.term.length);
+const termsPattern = sortedTerms.map(g => g.term.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')).join('|');
+const termsRegex = new RegExp(
+  `(<span\\b(?=[^>]*\\bclass=["'][^"']*\\bterm\\b[^"']*["'])[^>]*>[\\s\\S]*?<\\/span>)|(<[^>]+>)|(${termsPattern})`,
+  'gi'
+);
 function wrapTerms(html){
   if(!html) return html;
-  let result = html;
-  sortedTerms.forEach(g => {
-    const escaped = g.term.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
-    const re = new RegExp(escaped, 'g');
-    result = result.replace(re, m => `<span class="term" data-term="${esc(g.term)}">${m}</span>`);
+  return html.replace(termsRegex, (match, existingTerm, tag, term) => {
+    if(existingTerm || tag) return match;
+    const glossaryEntry = GLOSSARY.find(g => g.term === term);
+    return `<span class="term" data-term="${esc(glossaryEntry.term)}">${match}</span>`;
   });
-  return result;
 }
 
 function renderInteraction(item){
@@ -628,6 +636,7 @@ const worldFilter = document.getElementById("world-filter");
 const sort = document.getElementById("sort");
 const container = document.getElementById("characters");
 const cards = [...document.querySelectorAll(".character")];
+const characterNames = CHAR_DATA.map(c => c.name).sort((a,b) => b.length - a.length);
 
 function render(){
   const q = search.value.trim().toLowerCase();
@@ -660,6 +669,57 @@ function render(){
 search.addEventListener("input",render);
 worldFilter.addEventListener("change",render);
 sort.addEventListener("change",render);
+
+function characterNameFromLink(element){
+  const text = element.textContent.trim().replace(/^↪︎\s*/, '');
+  return characterNames.find(name =>
+    text === name || (text.startsWith(name) && /^[（(].*[）)]$/.test(text.slice(name.length)))
+  ) || null;
+}
+
+document.querySelectorAll('#interactions .tag, #interactions .speaker, #races .tag, #clubs .tag, #groups .tag, #groups .spk').forEach(element => {
+  const name = characterNameFromLink(element);
+  if(!name) return;
+  element.classList.add('character-link');
+  element.dataset.characterName = name;
+  element.setAttribute('role', 'button');
+  element.tabIndex = 0;
+  element.setAttribute('aria-label', `${name}のキャラ図鑑を表示`);
+});
+
+function jumpToCharacter(name){
+  search.value = '';
+  worldFilter.value = 'all';
+  render();
+  document.querySelector('.tab-btn[data-tab="chars"]').click();
+  const card = cards.find(c => c.dataset.name === name);
+  if(!card) return;
+  const headerHeight = document.querySelector('header').getBoundingClientRect().height;
+  window.scrollTo({
+    top: card.getBoundingClientRect().top + window.scrollY - headerHeight - 12,
+    behavior: 'smooth'
+  });
+}
+
+document.addEventListener('click', event => {
+  const link = event.target.closest('.character-link');
+  if(link) jumpToCharacter(link.dataset.characterName);
+});
+document.addEventListener('keydown', event => {
+  const link = event.target.closest('.character-link');
+  if(link && (event.key === 'Enter' || event.key === ' ')){
+    event.preventDefault();
+    jumpToCharacter(link.dataset.characterName);
+  }
+});
+
+const backToTop = document.getElementById('back-to-top');
+function updateBackToTopVisibility(){
+  backToTop.classList.toggle('hidden', window.scrollY <= 300);
+}
+window.addEventListener('scroll', updateBackToTopVisibility, {passive: true});
+updateBackToTopVisibility();
+backToTop.addEventListener('click', () => window.scrollTo({top: 0, behavior: 'smooth'}));
 </script>
 </body>
 </html>
